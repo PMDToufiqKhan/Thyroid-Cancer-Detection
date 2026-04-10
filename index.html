@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YOLOv9 Thyroid Cancer Detection</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 900px;
+            width: 100%;
+            padding: 40px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .status-badge {
+            display: inline-block;
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            margin-top: 10px;
+        }
+
+        .status-badge.ready {
+            background: #4caf50;
+            color: white;
+        }
+
+        .status-badge.loading {
+            background: #ff9800;
+            color: white;
+        }
+
+        .upload-section {
+            margin: 40px 0;
+        }
+
+        .upload-box {
+            border: 3px dashed #667eea;
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #f9f9f9;
+        }
+
+        .upload-box:hover {
+            border-color: #764ba2;
+            background: #f5f5f5;
+        }
+
+        .upload-box.dragover {
+            border-color: #764ba2;
+            background: #eeeeee;
+        }
+
+        .upload-icon {
+            font-size: 3em;
+            margin-bottom: 20px;
+        }
+
+        .upload-text h3 {
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .upload-text p {
+            color: #999;
+            font-size: 0.95em;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .button {
+            display: inline-block;
+            padding: 12px 30px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+            margin-top: 15px;
+        }
+
+        .button-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .button-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.3);
+        }
+
+        .button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .results-section {
+            display: none;
+            margin-top: 40px;
+            padding-top: 40px;
+            border-top: 2px solid #f0f0f0;
+        }
+
+        .results-section.show {
+            display: block;
+        }
+
+        .results-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        @media (max-width: 768px) {
+            .results-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .image-container {
+            text-align: center;
+        }
+
+        .image-container h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.1em;
+        }
+
+        .image-container img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .predictions-info {
+            background: #f9f9f9;
+            border-left: 4px solid #667eea;
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 30px;
+        }
+
+        .predictions-info h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+        }
+
+        .prediction-item {
+            background: white;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border-left: 3px solid #667eea;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .prediction-class {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .prediction-tc {
+            color: #f44336;
+        }
+
+        .prediction-normal {
+            color: #4caf50;
+        }
+
+        .prediction-confidence {
+            background: #f0f0f0;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .download-section {
+            text-align: center;
+            margin-top: 30px;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 8px;
+        }
+
+        .loading-spinner {
+            display: none;
+            width: 40px;
+            height: 40px;
+            border: 4px solid #f0f0f0;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .message {
+            padding: 15px;
+            border-radius: 8px;
+            margin: 20px 0;
+            display: none;
+        }
+
+        .message.show {
+            display: block;
+        }
+
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-box {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            border: 1px solid #f0f0f0;
+        }
+
+        .stat-value {
+            font-size: 1.8em;
+            font-weight: 600;
+            color: #667eea;
+        }
+
+        .stat-label {
+            color: #999;
+            font-size: 0.9em;
+            margin-top: 5px;
+        }
+
+        .footer {
+            text-align: center;
+            margin-top: 40px;
+            padding-top: 20px;
+            border-top: 1px solid #f0f0f0;
+            color: #999;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔬 Thyroid Cancer Detection</h1>
+            <p>AI-powered ultrasound image analysis using YOLOv9</p>
+            <div class="status-badge ready" id="modelStatus">✓ Model Ready</div>
+        </div>
+
+        <div class="message" id="message"></div>
+
+        <div class="upload-section">
+            <div class="upload-box" id="uploadBox">
+                <div class="upload-icon">📤</div>
+                <div class="upload-text">
+                    <h3>Upload Ultrasound Image</h3>
+                    <p>Click to select or drag and drop an image</p>
+                    <p style="font-size: 0.85em; margin-top: 10px;">Supported: JPG, PNG, BMP, GIF, TIFF (Max 16MB)</p>
+                </div>
+                <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,.bmp,.gif,.tiff">
+                <button class="button button-primary" onclick="document.getElementById('fileInput').click()">
+                    Select Image
+                </button>
+            </div>
+            <div class="loading-spinner" id="loadingSpinner"></div>
+        </div>
+
+        <div class="results-section" id="resultsSection">
+            <h2 style="color: #333; margin-bottom: 20px;">📊 Detection Results</h2>
+            
+            <div class="stats">
+                <div class="stat-box">
+                    <div class="stat-value" id="totalDetections">0</div>
+                    <div class="stat-label">Total Detections</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="tcCount">0</div>
+                    <div class="stat-label">Thyroid Cancer</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="normalCount">0</div>
+                    <div class="stat-label">Normal Regions</div>
+                </div>
+            </div>
+
+            <div class="results-grid">
+                <div class="image-container">
+                    <h3>Original Image</h3>
+                    <img id="originalImage" src="" alt="Original Image">
+                </div>
+                <div class="image-container">
+                    <h3>Detection Result</h3>
+                    <img id="resultImage" src="" alt="Result Image">
+                </div>
+            </div>
+
+            <div class="predictions-info" id="predictionsInfo"></div>
+
+            <div class="download-section">
+                <h3 style="color: #333; margin-bottom: 15px;">📥 Download Results</h3>
+                <button class="button button-primary" id="downloadButton" onclick="downloadResult()">
+                    Download Annotated Image
+                </button>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>YOLOv9 Thyroid Cancer Detection System | Powered by Flask & Ultralytics</p>
+        </div>
+    </div>
+
+    <script>
+        const uploadBox = document.getElementById('uploadBox');
+        const fileInput = document.getElementById('fileInput');
+        const loadingSpinner = document.getElementById('loadingSpinner');
+        const resultsSection = document.getElementById('resultsSection');
+        const message = document.getElementById('message');
+        let currentResultFilename = null;
+
+        checkModelStatus();
+
+        function checkModelStatus() {
+            fetch('/model-status')
+                .then(response => response.json())
+                .then(data => {
+                    const statusBadge = document.getElementById('modelStatus');
+                    if (data.model_loaded) {
+                        statusBadge.textContent = '✓ Model Ready';
+                        statusBadge.classList.add('ready');
+                    } else {
+                        statusBadge.textContent = '⚠ Model Not Loaded';
+                        statusBadge.classList.remove('ready');
+                        statusBadge.classList.add('loading');
+                        showMessage('Warning: Model not loaded. Please ensure best.pt is in the project root.', 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error checking model status:', error);
+                    showMessage('Error checking model status', 'error');
+                });
+        }
+
+        uploadBox.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadBox.classList.add('dragover');
+        });
+
+        uploadBox.addEventListener('dragleave', () => {
+            uploadBox.classList.remove('dragover');
+        });
+
+        uploadBox.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadBox.classList.remove('dragover');
+            
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                fileInput.files = files;
+                uploadFile();
+            }
+        });
+
+        fileInput.addEventListener('change', () => {
+            if (fileInput.files.length > 0) {
+                uploadFile();
+            }
+        });
+
+        function uploadFile() {
+            const file = fileInput.files[0];
+
+            if (!file) {
+                showMessage('Please select a file', 'error');
+                return;
+            }
+
+            if (file.size > 16 * 1024 * 1024) {
+                showMessage('File size exceeds 16MB limit', 'error');
+                return;
+            }
+
+            loadingSpinner.style.display = 'block';
+            resultsSection.classList.remove('show');
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            fetch('/upload', {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                loadingSpinner.style.display = 'none';
+
+                if (data.success) {
+                    displayResults(data);
+                    showMessage(data.message, 'success');
+                } else {
+                    showMessage(data.error, 'error');
+                }
+            })
+            .catch(error => {
+                loadingSpinner.style.display = 'none';
+                showMessage('Error uploading file: ' + error.message, 'error');
+            });
+        }
+
+        function displayResults(data) {
+            const predictions = data.predictions;
+            const imageInfo = data.image_info;
+            const resultFilename = data.result_filename;
+            
+            currentResultFilename = resultFilename;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('originalImage').src = e.target.result;
+            };
+            reader.readAsDataURL(fileInput.files[0]);
+
+            fetch('/results/' + resultFilename)
+                .then(response => response.blob())
+                .then(blob => {
+                    const url = URL.createObjectURL(blob);
+                    document.getElementById('resultImage').src = url;
+                })
+                .catch(() => {
+                    console.log('Could not load result image preview');
+                });
+
+            const tcCount = predictions.filter(p => p.class === 'TC').length;
+            const normalCount = predictions.filter(p => p.class === 'Normal').length;
+
+            document.getElementById('totalDetections').textContent = predictions.length;
+            document.getElementById('tcCount').textContent = tcCount;
+            document.getElementById('normalCount').textContent = normalCount;
+
+            const predictionsInfo = document.getElementById('predictionsInfo');
+            if (predictions.length > 0) {
+                let html = '<h3>🎯 Detected Regions</h3>';
+                predictions.forEach((pred, idx) => {
+                    const classColor = pred.class === 'TC' ? 'prediction-tc' : 'prediction-normal';
+                    html += `
+                        <div class="prediction-item">
+                            <div>
+                                <span class="prediction-class ${classColor}">
+                                    ${pred.class === 'TC' ? '⚠' : '✓'} ${pred.class}
+                                </span>
+                                <span style="color: #999; margin-left: 10px;">(Region ${idx + 1})</span>
+                            </div>
+                            <span class="prediction-confidence">${(pred.confidence * 100).toFixed(2)}% confidence</span>
+                        </div>
+                    `;
+                });
+                predictionsInfo.innerHTML = html;
+            } else {
+                predictionsInfo.innerHTML = '<p style="color: #999;">No abnormalities detected.</p>';
+            }
+
+            resultsSection.classList.add('show');
+            window.scrollTo(0, resultsSection.offsetTop - 100);
+        }
+
+        function downloadResult() {
+            if (!currentResultFilename) {
+                showMessage('No result to download', 'error');
+                return;
+            }
+
+            window.location.href = '/download/' + currentResultFilename;
+        }
+
+        function showMessage(text, type) {
+            message.textContent = text;
+            message.className = 'message show ' + type;
+            
+            if (type === 'success') {
+                setTimeout(() => {
+                    message.classList.remove('show');
+                }, 5000);
+            }
+        }
+    </script>
+</body>
+</html>
